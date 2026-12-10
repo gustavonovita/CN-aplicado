@@ -1,0 +1,579 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{xurl}
+\usepackage{lmodern,amsmath,amssymb,booktabs,tabularx,longtable,xcolor,listings,geometry,hyperref,fancyhdr}
+\geometry{margin=2.2cm}
+\definecolor{navy}{HTML}{17354B}
+\definecolor{light}{HTML}{F2F5F7}
+\definecolor{green}{HTML}{38664B}
+\hypersetup{colorlinks=true,linkcolor=navy,urlcolor=navy}
+\lstset{language=Fortran,basicstyle=\ttfamily\small,keywordstyle=\color{navy}\bfseries,commentstyle=\color{green},stringstyle=\color{green},backgroundcolor=\color{light},frame=single,rulecolor=\color{black!15},breaklines=true,showstringspaces=false,columns=fullflexible,keepspaces=true,tabsize=2}
+\pagestyle{fancy}\fancyhf{}\lhead{Cálculo numérico aplicado}\rhead{Fortran}\cfoot{\thepage}\setlength{\headheight}{14pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\newcommand{\cmd}[1]{\texttt{#1}}
+\newcommand{\topic}[1]{\clearpage\section{#1}}
+\begin{document}
+\begin{titlepage}
+\vspace*{2cm}
+{\color{navy}\Huge\bfseries Manual de consulta\\[5pt] Fortran para cálculo numérico\par}
+\vspace{0.5cm}{\Large Funções intrínsecas, matrizes, arquivos de dados e algoritmos científicos\par}
+\vspace{1cm}\hrule\vspace{0.6cm}
+Este material reúne comandos e exemplos reutilizáveis para programação científica e problemas de engenharia. A referência adotada é Fortran moderno (2008 ou posterior), com arquivos de código livre \cmd{.f90} e precisão \cmd{real64}.
+
+Os trechos curtos são exemplos para inserir em programas, com declarações adaptadas ao contexto. Os programas identificados como completos podem ser salvos separadamente e compilados.
+\vfill
+{\large Guia prático de estudo e consulta}\par
+\end{titlepage}
+\tableofcontents
+\topic{Estrutura de um programa e compilação}
+\subsection{Programa mínimo}
+\begin{lstlisting}
+program exemplo
+  use, intrinsic :: iso_fortran_env, only: real64
+  implicit none
+  real(real64) :: x, y
+  x = 4.0_real64
+  y = sqrt(x)
+  print *, 'Resultado:', y
+end program exemplo
+\end{lstlisting}
+\cmd{implicit none} obriga a declaração de variáveis e evita erros silenciosos de digitação. \cmd{use} importa nomes de módulos e deve aparecer antes de \cmd{implicit none}. Comentários começam com \cmd{!}; a continuação de uma instrução usa \cmd{\&}. A linguagem não diferencia maiúsculas de minúsculas.
+\subsection{Compilar e executar com GNU Fortran}
+\begin{lstlisting}[language=bash]
+gfortran -std=f2008 -Wall -Wextra -fcheck=all -g exemplo.f90 -o exemplo
+./exemplo
+# Windows PowerShell: .\exemplo.exe
+\end{lstlisting}
+Para diagnosticar operações inválidas, pode-se acrescentar \cmd{-ffpe-trap=invalid,zero,overflow}. Depois de testar, \cmd{-O2} ativa otimizações. As opções acima são específicas do GNU Fortran.
+\subsection{Tipos, constantes e precisão}
+\begin{lstlisting}
+integer :: i, n
+real :: simples
+real(real64) :: x, tol
+complex(real64) :: z
+logical :: convergiu
+character(len=80) :: nome
+real(real64), parameter :: pi = acos(-1.0_real64)
+real(real64), parameter :: g = 9.81_real64
+! Dentro da parte executavel:
+tol = 1.0e-8_real64
+z = cmplx(2.0_real64, 3.0_real64, kind=real64)
+convergiu = .false.
+\end{lstlisting}
+Use sufixo \cmd{\_real64} nas constantes reais. A expressão \cmd{1/3} resulta em zero (divisão inteira), enquanto \cmd{1.0\_real64/3} resulta em aproximadamente $0{,}333333$. \cmd{1.0d-8} é outra notação usual para dupla precisão.
+\topic{Operações matemáticas e funções intrínsecas}
+\begin{longtable}{@{}p{.31\linewidth}p{.38\linewidth}p{.23\linewidth}@{}}
+\toprule Comando & Significado & Exemplo / resultado\\\midrule\endhead
+\cmd{x+y}, \cmd{x-y} & Soma e subtração & $2+3=5$\\
+\cmd{x*y}, \cmd{x/y} & Produto e divisão & $6/2=3$\\
+\cmd{x**n} & Potência & \cmd{2**3} = 8\\
+\cmd{sqrt(x)} & Raiz quadrada & \cmd{sqrt(9.0)} = 3\\
+\cmd{abs(x)} & Módulo & \cmd{abs(-5)} = 5\\
+\cmd{exp(x)} & Exponencial $e^x$ & \cmd{exp(0.0)} = 1\\
+\cmd{log(x)} & Logaritmo natural & \cmd{log(1.0)} = 0\\
+\cmd{log10(x)} & Logaritmo decimal & \cmd{log10(100.0)} = 2\\
+\cmd{sin(x)}, \cmd{cos(x)} & Seno e cosseno (radianos) & \cmd{cos(0.0)} = 1\\
+\cmd{tan(x)} & Tangente & \cmd{tan(0.0)} = 0\\
+\cmd{asin(x)}, \cmd{acos(x)} & Arco seno e arco cosseno & \cmd{acos(0.0)} $\approx\pi/2$\\
+\cmd{atan(x)}, \cmd{atan2(y,x)} & Arco tangente; ângulo com quadrante & \cmd{atan2(1.0,0.0)}\\
+\cmd{sinh(x)}, \cmd{cosh(x)}, \cmd{tanh(x)} & Funções hiperbólicas & \cmd{sinh(0.0)} = 0\\
+\cmd{min(a,b)}, \cmd{max(a,b)} & Menor e maior argumento & \cmd{max(2,5)} = 5\\
+\cmd{mod(a,p)}, \cmd{modulo(a,p)} & Resto; módulo com sinal de $p$ & \cmd{mod(-7,3)} = -1\\
+\cmd{sign(a,b)} & Módulo de $a$ com sinal de $b$ & \cmd{sign(3,-2)} = -3\\
+\cmd{int(x)}, \cmd{nint(x)} & Trunca; arredonda ao inteiro próximo & \cmd{nint(2.7)} = 3\\
+\cmd{floor(x)}, \cmd{ceiling(x)} & Inteiro inferior; superior & \cmd{floor(-2.3)} = -3\\
+\cmd{real(i,real64)} & Conversão para real de 64 bits & \cmd{real(2,real64)}\\
+\cmd{aimag(z)}, \cmd{conjg(z)} & Parte imaginária; conjugado & $2+3i\to2-3i$\\
+\cmd{epsilon(x)} & Espaçamento relativo próximo de 1 & $\approx 2{,}22\cdot10^{-16}$ (binary64)\\
+\cmd{tiny(x)}, \cmd{huge(x)} & Menor positivo normal; maior finito & Dependem do tipo\\
+\bottomrule
+\end{longtable}
+\subsection{Exemplos de fórmulas de engenharia}
+\begin{lstlisting}
+area = pi * D**2 / 4.0_real64
+velocidade = Q / area
+Re = rho * velocidade * D / mu
+perda = f * (L/D) * velocidade**2 / (2*g)
+rad = graus * pi / 180.0_real64
+graus = rad * 180.0_real64 / pi
+log_base_b = log(x) / log(b)
+\end{lstlisting}
+Para logaritmos reais, $x>0$, $b>0$ e $b\ne1$. Para raiz quadrada real, $x\ge0$. Para calcular raízes complexas, use \cmd{sqrt(cmplx(x,kind=real64))}. Não use igualdade exata entre reais como critério geral de convergência.
+\topic{Condicionais, laços e controle de iterações}
+\begin{center}\begin{tabular}{lll}\toprule Operação & Sintaxe & Alternativa\\\midrule Igual & \cmd{==} & \cmd{.eq.}\\ Diferente & \cmd{/=} & \cmd{.ne.}\\ Maior / menor & \cmd{>} / \cmd{<} & \cmd{.gt.} / \cmd{.lt.}\\ Maior / menor ou igual & \cmd{>=} / \cmd{<=} & \cmd{.ge.} / \cmd{.le.}\\ E / ou / não & \cmd{.and.} / \cmd{.or.} / \cmd{.not.} & \\\bottomrule\end{tabular}\end{center}
+\begin{lstlisting}
+if (x < 0.0_real64) then
+  print *, 'Negativo'
+else if (x > 0.0_real64) then
+  print *, 'Positivo'
+else
+  print *, 'Zero'
+end if
+
+soma = 0.0_real64
+do i = 1, n
+  soma = soma + real(i,real64)
+end do
+
+do i = n, 1, -1
+  print *, i
+end do
+
+do while (erro > tol .and. it < max_iter)
+  it = it + 1
+  ! Atualizar erro e aproximacao
+end do
+\end{lstlisting}
+\cmd{exit} sai do laço; \cmd{cycle} pula para a próxima iteração; \cmd{return} sai de uma função ou subrotina; \cmd{error stop} encerra o programa com erro. Não conte com avaliação de curto-circuito de \cmd{.and.} ou \cmd{.or.}: teste denominadores em um \cmd{if} separado antes de dividir.
+\begin{lstlisting}
+select case (opcao)
+case (1)
+  print *, 'Bissecao'
+case (2)
+  print *, 'Newton'
+case default
+  print *, 'Opcao invalida'
+end select
+\end{lstlisting}
+\topic{Vetores e matrizes: declaração e indexação}
+\subsection{Criação de arrays}
+\begin{lstlisting}
+real(real64) :: v(3), A(2,3), B(2,2)
+integer :: i, j
+v = [1.0_real64, 2.0_real64, 3.0_real64]
+A = 0.0_real64
+A(1,:) = [1.0_real64, 2.0_real64, 3.0_real64]
+A(2,:) = [4.0_real64, 5.0_real64, 6.0_real64]
+B = reshape([1.0_real64, 3.0_real64, &
+             2.0_real64, 4.0_real64], [2,2])
+\end{lstlisting}
+O Fortran usa índices começando em 1 por padrão, e armazena matrizes por colunas. Assim, \cmd{reshape} preenche primeiro a primeira coluna, depois a segunda. No exemplo,
+\[A=\begin{bmatrix}1&2&3\\4&5&6\end{bmatrix},\qquad B=\begin{bmatrix}1&2\\3&4\end{bmatrix}.\]
+\begin{lstlisting}
+print *, A(2,3)       ! 6
+print *, A(1,:)       ! Primeira linha
+print *, A(:,2)       ! Segunda coluna
+print *, A(:,1:2)     ! Submatriz
+print *, v(1:3:2)     ! Elementos 1 e 3
+print *, v(size(v))   ! Ultimo elemento
+print *, size(A,1)    ! Numero de linhas: 2
+print *, size(A,2)    ! Numero de colunas: 3
+print *, size(A)      ! Total de elementos: 6
+print *, shape(A)     ! [2,3]
+print *, lbound(A), ubound(A)
+\end{lstlisting}
+É possível definir índices começando em zero: \cmd{real(real64) :: a(0:5)} possui seis elementos. Ao percorrer matrizes grandes, prefira variar o índice da linha no laço interno para acessar memória contígua.
+\subsection{Alocação dinâmica}
+\begin{lstlisting}
+real(real64), allocatable :: A(:,:), x(:)
+integer :: n, stat
+read *, n
+if (n <= 0) error stop 'Dimensao invalida'
+allocate(A(n,n), x(n), stat=stat)
+if (stat /= 0) error stop 'Falha de alocacao'
+A = 0.0_real64
+x = 0.0_real64
+! Calculos
+if (allocated(A)) deallocate(A)
+if (allocated(x)) deallocate(x)
+\end{lstlisting}
+\topic{Operações com vetores e matrizes}
+\begin{longtable}{@{}p{.39\linewidth}p{.55\linewidth}@{}}\toprule Comando & Finalidade\\\midrule\endhead
+\cmd{A+B}, \cmd{A-B} & Soma e subtração elemento a elemento\\
+\cmd{A*B}, \cmd{A/B} & Produto e divisão elemento a elemento\\
+\cmd{A**2}, \cmd{sqrt(A)} & Operações elemento a elemento\\
+\cmd{matmul(A,B)} & Produto matricial $AB$\\
+\cmd{matmul(A,x)} & Produto matriz--vetor\\
+\cmd{transpose(A)} & Matriz transposta\\
+\cmd{dot\_product(x,y)} & Produto escalar (conjuga o primeiro vetor se complexo)\\
+\cmd{sum(A)}, \cmd{product(A)} & Soma e produto de todos os elementos\\
+\cmd{sum(A,dim=1)} & Soma das linhas, resultado por coluna\\
+\cmd{sum(A,dim=2)} & Soma das colunas, resultado por linha\\
+\cmd{maxval(A)}, \cmd{minval(A)} & Maior e menor elemento\\
+\cmd{maxloc(A)}, \cmd{minloc(A)} & Posição do maior e menor elemento (array de índices)\\
+\cmd{norm2(x)} & Norma euclidiana de vetor real\\
+\cmd{count(x>0)} & Número de elementos positivos\\
+\cmd{any(x>0)}, \cmd{all(x>0)} & Algum / todos os elementos satisfazem a condição\\
+\cmd{pack(x,x>0)} & Vetor contendo apenas os elementos positivos\\
+\bottomrule\end{longtable}
+\subsection{Produto matricial: programa completo}
+\begin{lstlisting}
+program produto
+  use iso_fortran_env, only: real64
+  implicit none
+  real(real64) :: A(2,2), B(2,2), C(2,2), x(2), y(2)
+  integer :: i
+  A = reshape([1.0_real64,3.0_real64, &
+               2.0_real64,4.0_real64],[2,2])
+  B = transpose(A)
+  C = matmul(A,B)
+  x = [1.0_real64,2.0_real64]
+  y = matmul(A,x)
+  do i = 1, 2
+    print '(2F10.3)', C(i,:)
+  end do
+  print *, y
+end program produto
+\end{lstlisting}
+\[C=AA^T=\begin{bmatrix}5&11\\11&25\end{bmatrix},\qquad y=\begin{bmatrix}5\\11\end{bmatrix}.\]
+Para multiplicar $A_{m\times n}$ por $B_{n\times p}$, as dimensões internas precisam coincidir. \cmd{A*B} não substitui \cmd{matmul(A,B)}.
+\subsection{Identidade, diagonal e matriz tridiagonal}
+\begin{lstlisting}
+! Iden e A declaradas com dimensao (n,n)
+Iden = 0.0_real64
+A = 0.0_real64
+do i = 1, n
+  Iden(i,i) = 1.0_real64
+  A(i,i) = 2.0_real64
+  if (i > 1) A(i,i-1) = -1.0_real64
+  if (i < n) A(i,i+1) = -1.0_real64
+end do
+\end{lstlisting}
+A matriz tridiagonal aparece em diferenças finitas para condução de calor. Para grandes sistemas, armazenar apenas as três diagonais reduz o consumo de memória.
+\subsection{Máscaras, troca de linhas e pivoteamento}
+\begin{lstlisting}
+where (A < 0.0_real64) A = 0.0_real64
+! aux tem o tamanho de uma linha de A
+aux = A(i,:)
+A(i,:) = A(j,:)
+A(j,:) = aux
+! Maior modulo na coluna k, a partir da linha k:
+p = k - 1 + maxloc(abs(A(k:n,k)), dim=1)
+\end{lstlisting}
+\topic{Geração de intervalos e estatística}
+\begin{lstlisting}
+! Equivalente a linspace: n >= 2
+x = [(a+(b-a)*real(i-1,real64)/real(n-1,real64), &
+      i=1,n)]
+! Media e desvio padrao amostral (n >= 2)
+media = sum(x)/real(size(x),real64)
+desvio = sqrt(sum((x-media)**2)/real(size(x)-1,real64))
+! Numeros aleatorios uniformes em [0,1)
+call random_seed()
+call random_number(x)
+\end{lstlisting}
+Fortran não tem uma função intrínseca chamada \cmd{linspace} ou \cmd{arange}. O construtor com laço implícito permite gerar intervalos sem bibliotecas externas. \cmd{random\_seed} sem argumentos depende do processador; para experimentos reproduzíveis, forneça uma semente explícita.
+\topic{Funções, subrotinas e módulos}
+\begin{lstlisting}
+module ferramentas
+  use iso_fortran_env, only: real64
+  implicit none
+contains
+  pure function f(x) result(y)
+    real(real64), intent(in) :: x
+    real(real64) :: y
+    y = x**3 - x - 2.0_real64
+  end function f
+
+  subroutine troca(a,b)
+    real(real64), intent(inout) :: a,b
+    real(real64) :: aux
+    aux = a
+    a = b
+    b = aux
+  end subroutine troca
+
+  function media(v) result(m)
+    real(real64), intent(in) :: v(:)
+    real(real64) :: m
+    if (size(v)==0) error stop 'Vetor vazio'
+    m = sum(v)/real(size(v),real64)
+  end function media
+end module ferramentas
+
+program teste
+  use ferramentas
+  implicit none
+  real(real64) :: a,b
+  a = 1.0_real64
+  b = 2.0_real64
+  print *, f(a)
+  call troca(a,b)
+  print *, a,b
+end program teste
+\end{lstlisting}
+Uma \cmd{function} retorna um valor e é usada em uma expressão. Uma \cmd{subroutine} é chamada com \cmd{call} e pode produzir várias saídas. \cmd{intent(in)} protege o argumento de alterações; \cmd{intent(out)} recebe um resultado; \cmd{intent(inout)} permite leitura e alteração. Módulos fornecem interfaces explícitas, importantes para argumentos como \cmd{v(:)}. \cmd{pure} restringe efeitos colaterais. O exemplo pode ser salvo em um único arquivo, com o módulo antes do programa.
+\topic{Entrada, saída e formatação}
+\begin{lstlisting}
+print *, 'Digite x:'
+read *, x
+print *, 'Resultado:', x
+write(*,'(A,F12.5)') 'Resultado: ', x
+write(*,'(A,I6)') 'Iteracao: ', it
+write(*,'(ES16.8)') erro
+write(*,'(3F12.4)') x,y,z
+\end{lstlisting}
+\begin{tabularx}{\linewidth}{@{}lX@{}}\toprule Formato & Significado\\\midrule
+\cmd{A} & Texto\\
+\cmd{I6} & Inteiro em campo de seis caracteres\\
+\cmd{F12.5} & Real em campo de 12 caracteres, cinco casas decimais\\
+\cmd{ES16.8} & Notação científica, oito casas decimais\\
+\cmd{G0} & Formato geral com largura escolhida automaticamente\\
+\cmd{1X} & Um espaço\\
+\cmd{3F12.4} & Repete o formato três vezes\\
+\cmd{*(ES24.16E3,1X)} & Repetição ilimitada para arrays de tamanho variável\\
+\bottomrule\end{tabularx}
+Se a largura do campo for insuficiente, o resultado pode aparecer como asteriscos. Para dados numéricos destinados a outros programas, prefira notação científica e precisão suficiente.
+\topic{Criação de arquivos .dat e .csv}
+\subsection{Arquivo de duas colunas: programa completo}
+\begin{lstlisting}
+program exportar
+  use iso_fortran_env, only: real64
+  implicit none
+  integer :: u, i, ios
+  character(len=256) :: msg
+  real(real64) :: x,y
+  open(newunit=u,file='resultados.dat', &
+       status='replace',action='write', &
+       iostat=ios,iomsg=msg)
+  if (ios /= 0) then
+    print *, trim(msg)
+    error stop 'Falha ao abrir arquivo'
+  end if
+  write(u,'(A)') '# x y'
+  do i = 0, 10
+    x = real(i,real64)/10.0_real64
+    y = x**2
+    write(u,'(ES24.16E3,1X,ES24.16E3)') x,y
+  end do
+  close(u)
+end program exportar
+\end{lstlisting}
+O arquivo é criado no diretório de trabalho. A extensão \cmd{.dat} não define um formato específico: aqui são dados de texto separados por espaços. O caractere \cmd{\#} no cabeçalho facilita a leitura em ferramentas que reconhecem comentários.
+\subsection{Opções de abertura}
+\begin{tabularx}{\linewidth}{@{}lX@{}}\toprule Opção & Finalidade\\\midrule
+\cmd{newunit=u} & Seleciona automaticamente uma unidade livre\\
+\cmd{status='replace'} & Cria ou sobrescreve o arquivo\\
+\cmd{status='old'} & Exige arquivo existente\\
+\cmd{status='new'} & Exige que o arquivo ainda não exista\\
+\cmd{status='unknown'} & Permite abrir arquivo existente ou criar\\
+\cmd{action='read'} & Leitura\\
+\cmd{action='write'} & Escrita\\
+\cmd{position='append'} & Posiciona no fim do arquivo\\
+\cmd{iostat=ios} & Código de estado da operação\\
+\cmd{iomsg=msg} & Mensagem de erro, quando houver\\
+\bottomrule\end{tabularx}
+\subsection{Acrescentar dados, CSV e salvar matrizes}
+\begin{lstlisting}
+open(newunit=u,file='historico.dat',status='unknown', &
+     position='append',action='write')
+write(u,*) it, erro
+close(u)
+
+open(newunit=u,file='dados.csv',status='replace')
+write(u,'(A)') 'x,y'
+write(u,'(F12.6,A,F12.6)') x, ',', y
+close(u)
+
+open(newunit=u,file='matriz.dat',status='replace')
+do i=1,size(A,1)
+  write(u,'(*(ES24.16E3,1X))') A(i,:)
+end do
+close(u)
+\end{lstlisting}
+Para guardar dados por iteração, abra antes do laço e feche depois. \cmd{flush(u)} pode ser usado para disponibilizar a saída acumulada durante a execução, mas não é garantia de persistência física em disco.
+\topic{Leitura de arquivos .dat}
+\subsection{Leitura até o final do arquivo}
+\begin{lstlisting}
+program ler_dados
+  use iso_fortran_env, only: real64, iostat_end
+  implicit none
+  integer :: u, ios
+  real(real64) :: x,y
+  character(len=256) :: linha
+  open(newunit=u,file='resultados.dat',status='old', &
+       action='read',iostat=ios)
+  if (ios /= 0) error stop 'Arquivo indisponivel'
+  do
+    read(u,'(A)',iostat=ios) linha
+    if (ios == iostat_end) exit
+    if (ios /= 0) error stop 'Falha de leitura'
+    linha = adjustl(linha)
+    if (len_trim(linha)==0) cycle
+    if (linha(1:1)=='#') cycle
+    read(linha,*,iostat=ios) x,y
+    if (ios /= 0) error stop 'Dados invalidos'
+    print *, x,y
+  end do
+  close(u)
+end program ler_dados
+\end{lstlisting}
+O exemplo ignora linhas vazias e comentários e espera duas colunas numéricas por registro. Para linhas maiores, aumente o comprimento do buffer. Para ler uma matriz de dimensões conhecidas sem cabeçalho, use:
+\begin{lstlisting}
+open(newunit=u,file='matriz.dat',status='old', &
+     action='read')
+do i = 1, size(A,1)
+  read(u,*,iostat=ios) A(i,:)
+  if (ios /= 0) error stop 'Matriz incompleta'
+end do
+close(u)
+\end{lstlisting}
+\subsection{Visualização dos resultados}
+Fortran padrão não possui uma função intrínseca para gráficos. Um arquivo textual pode ser utilizado diretamente no Gnuplot, por exemplo:
+\begin{lstlisting}[language={}]
+set xlabel 'x'
+set ylabel 'y'
+plot 'resultados.dat' using 1:2 with linespoints
+\end{lstlisting}
+\topic{Erros, tolerâncias e estabilidade numérica}
+\[e_a=|x_{novo}-x_{ant}|,\quad e_r=\frac{|x_{novo}-x_{ant}|}{|x_{novo}|},\quad r=Ax-b.\]
+\begin{lstlisting}
+use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
+! A linha USE deve ficar antes de implicit none.
+! Na parte executavel:
+erro_abs = abs(x_novo-x_ant)
+if (abs(x_novo)>tiny(x_novo)) then
+  erro_rel = erro_abs/abs(x_novo)
+end if
+convergiu = erro_abs <= atol+rtol*abs(x_novo)
+residuo = maxval(abs(matmul(A,x)-b))
+if (.not. ieee_is_finite(x_novo)) &
+  error stop 'Resultado nao finito'
+\end{lstlisting}
+A tolerância absoluta tem unidade da variável; a relativa é adimensional. O erro relativo não deve ser usado quando a referência é zero ou muito pequena; o exemplo só atribui esse erro quando o denominador permite. Verifique também o resíduo, pois pequenas mudanças não garantem solução correta. A escolha de limites para denominadores depende da escala do problema. \cmd{epsilon} não é uma tolerância universal.
+\topic{Exemplo completo: Newton-Raphson com histórico}
+Considere $f(x)=x^3-x-2$ e $f'(x)=3x^2-1$. A iteração é $x_{k+1}=x_k-f(x_k)/f'(x_k)$.
+\begin{lstlisting}
+program newton
+  use iso_fortran_env, only: real64
+  implicit none
+  real(real64), parameter :: tol=1.0e-10_real64
+  integer, parameter :: max_iter=100
+  real(real64) :: x,xnovo,deriv,erro
+  integer :: i,u
+  logical :: convergiu
+  x=1.5_real64
+  convergiu=.false.
+  open(newunit=u,file='newton.dat',status='replace')
+  write(u,'(A)') '# iter x erro residuo'
+  do i=1,max_iter
+    if (abs(f(x))<=tol) then
+      convergiu=.true.
+      exit
+    end if
+    deriv=df(x)
+    if (abs(deriv)<1.0e-14_real64) exit
+    xnovo=x-f(x)/deriv
+    erro=abs(xnovo-x)
+    write(u,'(I6,1X,3(ES24.16E3,1X))') &
+      i,xnovo,erro,abs(f(xnovo))
+    x=xnovo
+    if (abs(f(x))<=tol .and. erro<=tol) then
+      convergiu=.true.
+      exit
+    end if
+  end do
+  close(u)
+  convergiu=abs(f(x))<=tol
+  print *, 'Raiz:',x,' Convergiu:',convergiu
+contains
+  real(real64) function f(x)
+    real(real64),intent(in)::x
+    f=x**3-x-2.0_real64
+  end function f
+  real(real64) function df(x)
+    real(real64),intent(in)::x
+    df=3.0_real64*x**2-1.0_real64
+  end function df
+end program newton
+\end{lstlisting}
+Resultado esperado: $x\approx1{,}5213797068$. O indicador final verifica o resíduo, não prova que a raiz seja única ou que o erro em $x$ seja menor que a tolerância.
+\topic{Sistemas lineares e LAPACK}
+Não há funções intrínsecas padrão chamadas \cmd{inverse}, \cmd{det} ou \cmd{solve}. Para resolver $Ax=b$, pode-se implementar eliminação gaussiana ou utilizar LAPACK, uma biblioteca externa de álgebra linear. A rotina \cmd{DGESV} usa fatoração LU com pivoteamento parcial em dupla precisão.
+\begin{lstlisting}
+program sistema
+  implicit none
+  double precision :: A(2,2), b(2,1), A0(2,2), b0(2,1)
+  integer :: ipiv(2), info
+  external :: dgesv
+  A=reshape([2.0d0,1.0d0,1.0d0,-1.0d0],[2,2])
+  b(:,1)=[5.0d0,1.0d0]
+  A0=A
+  b0=b
+  call dgesv(2,1,A,2,ipiv,b,2,info)
+  if (info /= 0) error stop 'Falha no DGESV'
+  print *, 'Solucao:',b(:,1)
+  print *, 'Residuo:',maxval(abs(matmul(A0,b)-b0))
+end program sistema
+\end{lstlisting}
+\begin{lstlisting}[language=bash]
+gfortran sistema.f90 -llapack -lblas -o sistema
+\end{lstlisting}
+Resultado esperado: $x_1=2$, $x_2=1$. A rotina altera \cmd{A} e \cmd{b}; por isso, as cópias preservam os dados originais. \cmd{info=0} indica sucesso; valor negativo indica argumento inválido e positivo indica pivô exatamente nulo. O comando de compilação pressupõe LAPACK e BLAS instalados e interface de inteiros padrão (LP64).
+
+\begin{tabularx}{\linewidth}{@{}lX@{}}\toprule Rotina & Uso\\\midrule
+\cmd{DGESV} & Sistema linear geral\\
+\cmd{DGETRF} & Fatoração LU\\
+\cmd{DGETRS} & Resolver sistema a partir da LU\\
+\cmd{DGETRI} & Inversa a partir da LU\\
+\cmd{DGTSV} & Sistema tridiagonal geral\\
+\cmd{DPOSV} & Sistema simétrico definido positivo\\
+\cmd{DGEEV} & Autovalores de matriz geral real\\
+\cmd{DSYEV} & Autovalores de matriz simétrica real\\
+\bottomrule\end{tabularx}
+Em geral, resolver o sistema diretamente é preferível a calcular a inversa explicitamente.
+\topic{Diferenças finitas e integração numérica}
+\subsection{Derivadas}
+\[f'(x)\approx\frac{f(x+h)-f(x-h)}{2h},\qquad f''(x)\approx\frac{f(x+h)-2f(x)+f(x-h)}{h^2}.\]
+\begin{lstlisting}
+h = 1.0e-5_real64
+primeira = (f(x+h)-f(x-h))/(2*h)
+segunda = (f(x+h)-2*f(x)+f(x-h))/h**2
+\end{lstlisting}
+Escolher $h$ muito pequeno pode aumentar o erro de arredondamento. Verifique a convergência ao variar o passo.
+\subsection{Regra dos trapézios composta}
+\begin{lstlisting}
+! a,b limites; n numero de subintervalos (n>0)
+h = (b-a)/real(n,real64)
+soma = (f(a)+f(b))/2.0_real64
+do i=1,n-1
+  soma = soma + f(a+i*h)
+end do
+integral = h*soma
+\end{lstlisting}
+\subsection{Regra de Simpson composta}
+\begin{lstlisting}
+if (n<=0) error stop 'n invalido'
+if (mod(n,2)/=0) error stop 'n deve ser par'
+h=(b-a)/real(n,real64)
+soma=f(a)+f(b)
+do i=1,n-1
+  if (mod(i,2)==0) then
+    soma=soma+2*f(a+i*h)
+  else
+    soma=soma+4*f(a+i*h)
+  end if
+end do
+integral=h*soma/3.0_real64
+\end{lstlisting}
+\topic{Equivalências rápidas entre Python e Fortran}
+\begin{longtable}{@{}p{.43\linewidth}p{.51\linewidth}@{}}\toprule Python / NumPy & Fortran\\\midrule\endhead
+\cmd{np.zeros((n,n))} & Declarar ou alocar \cmd{A(n,n)}; \cmd{A=0}\\
+\cmd{np.ones(n)} & \cmd{x=1} (após declarar ou alocar)\\
+\cmd{np.eye(n)} & Zerar matriz e preencher diagonal com 1\\
+\cmd{A[i,j]} & \cmd{A(i+1,j+1)} (índices padrão)\\
+\cmd{A[-1,-1]} & \cmd{A(size(A,1),size(A,2))}\\
+\cmd{A[i,:]} & \cmd{A(i+1,:)}\\
+\cmd{A @ B} & \cmd{matmul(A,B)}\\
+\cmd{A.T} & \cmd{transpose(A)}\\
+\cmd{np.sum(A)} & \cmd{sum(A)}\\
+\cmd{np.max(A)} & \cmd{maxval(A)}\\
+\cmd{np.linalg.norm(x)} & \cmd{norm2(x)} para vetor real\\
+\cmd{np.linalg.solve(A,b)} & LAPACK \cmd{DGESV} (biblioteca externa)\\
+\cmd{len(x)} & \cmd{size(x)} para vetor\\
+\cmd{range(n)} & \cmd{do i=0,n-1}\\
+\cmd{range(1,n+1)} & \cmd{do i=1,n}\\
+\cmd{break}, \cmd{continue} & \cmd{exit}, \cmd{cycle}\\
+\cmd{def f(x)} & \cmd{function f(x)}\\
+\cmd{print(x)} & \cmd{print *, x}\\
+\cmd{with open(...)} & \cmd{open}; \cmd{write} ou \cmd{read}; \cmd{close}\\
+\bottomrule\end{longtable}
+\section{Referências para consulta}
+\begin{itemize}
+\item GNU Fortran, funções intrínsecas: \url{https://gcc.gnu.org/onlinedocs/gfortran/Intrinsic-Procedures.html}.
+\item Fortran-lang, material de aprendizagem: \url{https://fortran-lang.org/learn/}.
+\item Netlib, LAPACK: \url{https://www.netlib.org/lapack/}.
+\end{itemize}
+\end{document}
